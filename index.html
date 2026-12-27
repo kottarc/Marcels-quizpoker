@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>body{margin:0}[hidden]{display:none!important}</style>
+</head>
+<body>
+<title>Quizpoker</title>
+<meta name="claude:search" content="Deutsches Quizpoker für die Spielrunde. Schätzfragen mit zwei Hinweisen und danach der Lösung, die nacheinander aufgedeckt werden, samt Wikipedia-Quelle. Grüner Pokertisch-Look.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: eine Spalte wie eine Spielkarte auf grünem Filz, große Knöpfe unten */
+:root{--felt:#0f4a36;--felt2:#0a3426;--card:#f7f4ea;--ink:#17211c;--muted:#56635c;--gold:#e8b93e;--light:#eef5f0;color-scheme:dark;
+--disp:"Space Grotesk",system-ui,sans-serif;--body:Inter,system-ui,sans-serif}
+html,body{height:100%}
+body{background:radial-gradient(circle at 50% 30%,var(--felt),var(--felt2));color:var(--light);font-family:var(--body);font-size:17px;line-height:1.45}
+*{box-sizing:border-box}
+main{min-height:100%;max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:14px;padding-block:16px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1{font-family:var(--disp);font-size:2.8rem;margin:0;color:var(--gold)}
+button{font:600 1.05rem var(--body);min-height:54px;padding:12px 16px;border-radius:12px;border:2px solid var(--gold);background:transparent;color:var(--light);cursor:pointer}
+button.primary{background:var(--gold);color:var(--ink)}
+button:disabled{opacity:.35;cursor:default}
+button:focus-visible,a:focus-visible{outline:3px solid var(--light);outline-offset:2px}
+.center{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:22px;text-align:center}
+#welcome{width:100%;border:0;font-weight:400}
+.field{display:flex;flex-direction:column;gap:6px;width:100%;max-width:320px}
+select,input{font:inherit;min-height:48px;padding:8px 12px;border-radius:10px;border:2px solid var(--gold);background:var(--card);color:var(--ink);text-align:center}
+.suits{font-size:2rem;letter-spacing:.4em}
+#game{flex:1;display:flex;flex-direction:column;gap:14px}
+.count{margin:0;font-size:.9rem;opacity:.8}
+.card{background:var(--card);color:var(--ink);border-radius:16px;padding:20px}
+.card h2{font-family:var(--disp);font-size:1.45rem;margin:0;text-wrap:balance}
+ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+li{border:1px solid #ffffff40;border-radius:12px;padding:12px 14px}
+li b{display:block;color:var(--gold);font-size:.85rem}
+.answer strong{font-family:var(--disp);font-size:2.2rem;display:block}
+.answer a{color:var(--felt)}
+.actions{margin-top:auto;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.actions .wide{grid-column:1/-1}
+</style>
+<main>
+  <section id="s-welcome" class="center">
+    <button id="welcome" class="center">
+      <span class="suits" aria-hidden="true">♠ ♥ ♦ ♣</span>
+      <h1>Quizpoker</h1>
+      <span>Willkommen am Tisch.<br>Zum Starten tippen.</span>
+    </button>
+  </section>
+  <section id="s-new" class="center" hidden>
+    <h1>Neues Spiel</h1>
+    <label class="field">Tische im Raum
+      <select id="table"><option value="0">Nur ein Tisch</option><option value="1">Zwei Tische: ich bin Tisch 1</option><option value="2">Zwei Tische: ich bin Tisch 2</option></select></label>
+    <label class="field">Spielcode (an beiden Tischen gleich)
+      <input id="code" inputmode="numeric" maxlength="8"></label>
+    <p id="info"></p>
+    <button id="start" class="primary">Spiel starten</button>
+  </section>
+  <section id="game" hidden>
+    <p class="count" id="count"></p>
+    <div class="card"><h2 id="question"></h2></div>
+    <ol id="hints" aria-live="polite"></ol>
+    <div class="card answer" id="answer" hidden></div>
+    <div class="actions">
+      <button id="hint" class="primary wide"></button>
+      <button id="back">Letzte Frage</button>
+      <button id="next">Nächste Frage</button>
+    </div>
+  </section>
+</main>
+<script>
+const QUESTIONS = [
+ {q:"Wie hoch sind die Türme des Kölner Doms in Metern?",
+  h:["Der Grundstein für den gotischen Bau wurde 1248 gelegt, die Vollendung erst 1880 gefeiert.",
+     "Der Dom ist heute das dritthöchste Sakralgebäude der Welt."],
+  a:"157,22 m", url:"https://de.wikipedia.org/wiki/K%C3%B6lner_Dom"},
+ {q:"Wie viele Kilometer lang ist der Gotthard-Basistunnel?",
+  h:["Für das ganze System wurden rund 152 km Tunnel und Stollen ausgebrochen.",
+     "Er verbindet Erstfeld im Kanton Uri mit Bodio im Tessin."],
+  a:"57 km", url:"https://de.wikipedia.org/wiki/Gotthard-Basistunnel"},
+ {q:"In welchem Jahr wurde die Quadriga auf das Brandenburger Tor gesetzt?",
+  h:["Das Tor entstand im Auftrag von König Friedrich Wilhelm II. von Preußen.",
+     "Der Bau des Tores begann 1789, im Jahr der Französischen Revolution."],
+  a:"1793", url:"https://de.wikipedia.org/wiki/Brandenburger_Tor"},
+ {q:"In welchem Jahr fuhr die erste deutsche Eisenbahn von Nürnberg nach Fürth?",
+  h:["Die Strecke war nur sechs Kilometer lang.",
+     "Die Lokomotive hieß „Adler“."],
+  a:"1835", url:"https://de.wikipedia.org/wiki/Geschichte_der_Eisenbahn"},
+ {q:"In welchem Jahr wurde die Magna Carta besiegelt?",
+  h:["König Johann Ohneland sicherte darin seinen Baronen Rechte zu.",
+     "Papst Innozenz III. erklärte sie noch im selben Jahr für nichtig."],
+  a:"1215", url:"https://de.wikipedia.org/wiki/Magna_Carta"},
+ {q:"In welchem Jahr wurde die Universität Heidelberg gegründet?",
+  h:["Ihr Gründer war Kurfürst Ruprecht I. von der Pfalz.",
+     "Sie ist jünger als die Universitäten in Prag und Wien."],
+  a:"1386", url:"https://de.wikipedia.org/wiki/Ruprecht-Karls-Universit%C3%A4t_Heidelberg"}
+];
+const $ = id => document.getElementById(id);
+let i = 0, state = [], deck = [];
+// Gleicher Spielcode ergibt auf jedem Handy dieselbe Mischung.
+function shuffled(list, code){
+  let seed = 2166136261;
+  for(const c of code) seed = Math.imul(seed ^ c.charCodeAt(0), 16777619);
+  const rand = () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t ^= t + Math.imul(t ^ t >>> 7, 61 | t); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const a = [...list];
+  for(let n = a.length-1; n > 0; n--){ const m = Math.floor(rand()*(n+1)); [a[n],a[m]] = [a[m],a[n]]; }
+  return a;
+}
+// Tisch 1 und 2 bekommen abwechselnd Karten aus demselben Stapel.
+function buildDeck(table, code){
+  const all = shuffled(QUESTIONS, code);
+  return table === 0 ? all : all.filter((_,n) => n % 2 === table-1);
+}
+function show(id){ for(const s of ["s-welcome","s-new","game"]) $(s).hidden = s !== id; }
+function render(){
+  const q = deck[i], s = state[i];
+  $("count").textContent = (tableNo ? `Tisch ${tableNo} · ` : "") + `Frage ${i+1} von ${deck.length}`;
+  $("question").textContent = q.q;
+  $("hints").replaceChildren(...q.h.slice(0,s.hints).map((t,n)=>{
+    const li = document.createElement("li"), b = document.createElement("b");
+    b.textContent = `Hinweis ${n+1}`; li.append(b,t); return li; }));
+  $("answer").hidden = !s.solved;
+  $("answer").innerHTML = `Lösung<strong>${q.a}</strong><a href="${q.url}" target="_blank" rel="noopener">Quelle: Wikipedia</a>`;
+  $("hint").disabled = s.solved;
+  $("hint").textContent = s.solved ? "Lösung aufgedeckt" : s.hints < q.h.length ? `Hinweis ${s.hints+1} anzeigen` : "Lösung anzeigen";
+  $("back").disabled = i === 0;
+  $("next").textContent = i === deck.length-1 ? "Spiel beenden" : "Nächste Frage";
+}
+let tableNo = 0;
+const today = new Date();
+$("code").value = String(today.getDate()).padStart(2,"0") + String(today.getMonth()+1).padStart(2,"0");
+function info(){ const n = buildDeck(+$("table").value, "x").length; $("info").textContent = `${n} Fragen, je 2 Hinweise und Lösung`; }
+$("table").onchange = info; info();
+$("welcome").onclick = () => show("s-new");
+$("start").onclick = () => { i = 0; tableNo = +$("table").value; deck = buildDeck(tableNo, $("code").value.trim()); state = deck.map(()=>({hints:0,solved:false})); show("game"); render(); };
+$("hint").onclick = () => { const s = state[i]; if(s.hints < deck[i].h.length) s.hints++; else s.solved = true; render(); };
+$("back").onclick = () => { i--; render(); scrollTo(0,0); };
+$("next").onclick = () => { if(i === deck.length-1) show("s-new"); else { i++; render(); scrollTo(0,0); } };
+</script>
+</body>
+</html>
